@@ -1,0 +1,19 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+cmd = "go build -o ./tmp/main ./services/${SERVICE}/cmd/${BIN}"
+bin = "./tmp/main"
+include_ext = ["go"]
+exclude_dir = ["tmp", "node_modules", "apps", "infra"]
+include_dir = ["services/${SERVICE}", "pkg"]
+delay = 500
+
+[log]
+time = true
+
+[color]
+main = "magenta"
+watcher = "blue"
+build = "yellow"
+runner = "green"

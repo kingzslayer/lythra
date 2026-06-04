@@ -1,0 +1,21 @@
+# Go
+tmp/
+*.test
+*.out
+*.exe
+bin/
+
+# Node
+node_modules/
+
+# macOS
+.DS_Store
+
+# env
+.env
+*.env
+!.env.example
+
+# editor
+.idea/
+.vscode/
