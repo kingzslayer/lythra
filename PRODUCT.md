@@ -1,130 +1,203 @@
 # Lythra — Product Definition
 
-This document defines what Lythra is at the product level. Architecture and flow design are intentionally out of scope and will be designed separately. Every statement here is a reviewed, confirmed decision — there are no open questions.
+This is the product-level definition of Lythra, updated with the execution model and per-role design now locked. Written to be read fast: tables and short statements, not long prose.
 
-## What Lythra Is
+---
 
-Lythra is a unified engineering execution intelligence platform: an integration-first orchestration layer that sits on top of the tools teams already use and turns fragmented delivery activity into a single, intelligent execution timeline.
+## 1. What Lythra is
 
-It is **not** a task manager, not a Jira competitor, not a CI/CD replacement, and not an AI coding assistant. It does not replace Jira, Linear, GitHub, GitLab, Jenkins, or Slack — it connects them.
+The central execution-intelligence layer for engineering teams. It sits on top of the tools a team already uses, turns scattered delivery activity into one live timeline per piece of work, and shows each role exactly what's theirs to do — without anyone updating status by hand.
 
-Positioning: *the central execution intelligence layer for engineering organizations.*
+**It is not:** a task manager, a Jira/Linear replacement, a CI/CD engine, or an AI coding assistant. It connects those tools; it does not replace them.
 
-## Problem
+**The real value:** an agent reviews each pull request once, and Lythra routes the right slice of that review to each role at the right moment. Stage tracking is the floor; per-role intelligence is the product.
 
-Software delivery is fragmented across planning (Jira/Linear), code (GitHub/GitLab), communication (Slack), CI/CD, and QA. This causes context loss, repeated coordination, unclear release visibility, manual QA communication, poor implementation visibility for non-engineers, repeated status follow-ups, and risky merges. No layer today understands why a change exists, what changed, what the risks are, what QA should verify, and whether the change is ready to release.
+---
 
-## Product Goal
+## 2. Who it's for
 
-Provide an orchestration layer that automatically tracks engineering execution, reduces manual coordination, generates contextual intelligence, automates workflows where possible, improves release visibility, and gives every stakeholder one unified execution timeline.
+**Target market:** early-stage startups and mid-sized engineering teams — fast-moving teams that ship often.
+**Not targeted (initially):** large enterprises, banks, compliance-heavy orgs, and top-tier shops (Google/Meta-scale) that build their own tooling and won't adopt a layer.
 
-The product must feel lightweight, intelligent, and execution-focused — never heavy, enterprise, or process-heavy. It must reduce coordination, manual tracking, and context switching, and increase release confidence and cross-team visibility, without adding process overhead.
+**Roles** (each sees a different view of the same work):
 
-## Core Principles
-
-1. **Integration first.** Enhance existing tools; do not replace them.
-2. **Automation first.** Users never manually update multiple systems; the platform infers PR relationships, release state, QA context, risk, and readiness wherever possible.
-3. **AI is invisible.** AI enhances workflows naturally. Users should feel the platform is intelligent, not that they are interacting with AI.
-4. **Unified visibility.** All stakeholders see implementation progress, release readiness, blockers, and risks through one execution timeline.
-
-## Target Users
-
-| User | Responsibility |
+| Role | Responsibility |
 | --- | --- |
-| Developer | Implements fixes/features, creates PRs |
-| QA Engineer | Validates changes, regression testing |
+| Developer | Implements fixes/features, opens PRs |
+| QA Engineer | Validates changes, raises issues |
 | Reviewer | Reviews code quality and correctness |
-| Engineering Manager | Merge/release oversight |
+| Engineering Manager | Release oversight, unblocking |
 | TPM | Coordination and execution tracking |
-| Product Manager | Feature completion visibility |
-| Customer Success/Support | Customer issue tracking |
+| Product Manager | Feature/ticket completion visibility |
+| Customer Success / Support | Status of customer-reported issues |
 
-## How It Works
+---
 
-```
-Issue/Feature created
-        ↓
-Platform creates one execution flow for the ticket
-        ↓
-Developer assigned
-        ↓
-PR(s) linked to the flow (automatically or manually)
-        ↓
-AI review + risk analysis
-        ↓
-QA context + checklist generated
-        ↓
-QA validation
-        ↓
-Fix iterations (if required)
-        ↓
-Ready for release
-        ↓
-Approval workflow
-        ↓
-PR merged to the configured deployment branch  ← this is "ready for deployment"
-        ↓
-Release-readiness tracking + Slack notifications
-```
+## 3. The problem
 
-Lythra does not run deployments and does not track environments. Merging the PR to the configured deployment branch is the definition of "ready for deployment"; Lythra's responsibility ends at release-readiness visibility and notification.
+- Delivery is split across planning (Linear), code (GitHub), chat (Slack), CI, and QA.
+- No single layer knows *why* a change exists, *what* changed, *what's risky*, *what QA should check*, and *whether it's ready to release*.
+- Result: context loss, repeated status-chasing, manual QA hand-off, poor visibility for non-engineers, and risky merges.
 
-## Core Capabilities
+---
 
-**Execution entity.** The central object. One ticket maps to exactly one execution flow. One or many PRs, reviewers, QA activity, approvals, and release state attach to that single flow. This is the orchestration object everything else links to.
+## 4. Core principles
 
-**Unified activity timeline.** A single live timeline per execution flow containing task updates, PR activity, reviews, AI analysis, QA findings, approvals, and release state. The timeline updates in real time. Its purpose is to eliminate context switching.
+1. **Integration first** — enhance existing tools, never replace them.
+2. **Automation first** — users never update status by hand; the platform infers it.
+3. **AI is invisible** — the platform feels intelligent, not like a chatbot.
+4. **Unified visibility** — everyone sees progress, readiness, blockers, and risk in one timeline.
 
-**PR intelligence.** AI-generated PR summaries, impacted-module detection, risky-change detection, dependency analysis, migration warnings, release-impact visibility, and suggested reviewers — to reduce PR understanding time.
+It must feel lightweight and fast — never heavy, enterprise, or process-heavy.
 
-**QA intelligence.** AI-generated QA checklists, impacted-workflow detection, regression-area prediction, validation recommendations, and environment-specific testing notes — to give QA implementation context.
+---
 
-**Workflow engine.** Status pipelines are configurable per workspace. Each workspace defines its own statuses, transitions, approval rules, and assignment rules. Supports status-based automations and conditional transitions.
+## 5. How it works — the model
 
-**Automation engine.** Trigger-based automation, including: PR created → link to flow; PR updated → recalculate risk; QA assigned → generate checklist; ready for release → notify approvers; approval completed → merge PR; PR merged to deployment branch → mark release-ready and notify stakeholders via Slack.
+Everything is built on **events**. The flow is not hardcoded; it's derived.
 
-**AI context engine.** Each execution flow maintains isolated context (task, PR, QA, release) enabling contextual reasoning, historical understanding, and execution memory.
+**Core objects:**
 
-**AI model strategy.** Claude-powered, tiered by task cost: a cheap tier for summaries and classification, a mid tier for QA generation and reasoning, and a premium tier for deep risk analysis. AI details remain hidden from standard workflows.
+| Object | What it is | Key points |
+| --- | --- | --- |
+| `Workspace` | the tenant | all data isolated per workspace |
+| `Member` | a user in a workspace | has a role; role drives both actions and visibility |
+| `Thread` | one unit of work | the central object; **many-to-many** with tickets and PRs; has a derived `stage` and a `status` |
+| `Event` | a fact from a tool, or a manual action | append-only, deduped, tagged `origin` (provider / manual / derived) |
+| `Stage` | the visible state of a thread | **derived from events, never set by hand** |
+| `Workflow` | the editable rulebook | **one per workspace**; "when → do" |
+| `Rule` | one rulebook entry | trigger event + conditions + position |
+| `Effect` | what a rule does | set stage · notify · comment back |
+| `Action` | a manual button | gated by role + stage; emits an event |
+| `Analysis` | the agent's review of one PR | summary, risk, impacted areas, findings, regression areas, QA checklist, suggested reviewers, release impact |
+| `Issue` | a problem raised inside Lythra on a thread | raised by a member + role; open/resolved; emits events; **open issues block release** |
 
-**AI configuration & billing.** An admin surface provides model configuration, token-usage visibility, execution-level cost tracking, confidence visibility, and usage analytics. This is part of the MVP.
+**The engine, in one rule:** every incoming event recomputes the thread's stage from its full event log, then writes the result back to Linear and Slack. Forward and backward are the same operation — the stage simply reflects whatever the events currently add up to.
 
-**Tenancy.** Lythra is a multi-workspace SaaS product. All execution data is isolated per workspace.
+**Rules that fall out of that:**
+- Stage is never typed or edited. There is no stage control anywhere in the UI.
+- **Released only when:** all linked PRs are merged **and** zero issues are open.
+- A revert or a newly-raised issue drops the thread back automatically (recompute).
+- Workflow conflicts (two rules setting the stage on the same trigger) are blocked at save, never resolved at runtime.
+- No infinite loops: a `derived` event can move the stage but cannot trigger another event (one hop only).
+- No auto-merge: "approve" emits an event; a human merges in GitHub.
 
-## MVP Scope
+**Ownership split (why there's no double-entry):**
+- Linear owns **intent** — what to build, who, priority, comments.
+- Lythra owns **execution truth** — events, derived stage, timeline, analysis, readiness.
+- Output flows back into Linear and Slack, so people work where they already are. Stage is never entered twice because it's never entered at all.
+
+**Default stages (not a template — just the starting workflow, fully editable):**
+In dev → In review → QA → Approval → Released. Every workspace starts with these five; teams rename, reorder, add, or remove stages as needed (e.g. a small team might collapse to In progress → Shipped).
+
+---
+
+## 6. The per-role intelligence (the core value)
+
+The agent produces **one analysis per PR**. Each role sees a filtered slice of it plus the single action that's theirs at the current stage.
+
+| Role | Sees | Their one action |
+| --- | --- | --- |
+| Developer | risky lines, downstream blast radius, suggested fix, what's blocking | Re-request review |
+| QA | impacted workflows, an editable checklist, "test only what's affected" | Mark QA passed / failed; raise issues |
+| Reviewer | findings sorted by severity, blast radius, "look here first" | (review in GitHub) |
+| Eng Manager | aggregate: blocked, bottleneck, revert rate, risky changes shipping today | Approve release |
+| TPM | dependencies, what's waiting on what, slip risk | (coordination view) |
+| Product Manager | is it shipped, plain-language summary, customer impact | Acknowledge won't-fix |
+| Customer Success | status of the issue they reported, # customers affected | (read + relay) |
+
+**Reduced views are a data boundary, not hidden UI:** Customer Success and Product Manager never receive findings, file names, or code-level data.
+
+**Don't build a code reviewer.** Mature ones exist. Lythra's moat is *distribution* — the right intelligence, to the right role, anchored to the thread, across tools — not detection accuracy. AI surfaces *what changed*; humans decide *what matters* (propose, never auto-decide).
+
+---
+
+## 7. Capabilities
+
+- **Thread timeline** — one live, append-only event log per thread; eliminates context switching.
+- **PR analysis** — summary, impacted modules, risky-change and migration detection, blast radius, suggested reviewers, release impact.
+- **QA intelligence** — impacted-workflow detection, regression-area prediction, a proposed (QA-editable) checklist, risk-weighted "test only what's affected."
+- **Issues** — raised inside Lythra on a thread; QA raises, dev/EM resolve, everyone sees the count; open issues block release.
+- **Readiness** — a derived release-confidence rollup (see §8).
+- **Workflow engine** — one editable per-workspace "when → do" rulebook; conflict-blocked at save.
+- **Automation** — PR opened → stage; review approved → notify QA; QA passed → notify EM; all merged + no open issues → mark released, notify `#releases`, comment to Linear; ticket closed with no PR → notify PM.
+- **AI context** — each thread keeps isolated context (task, PR, QA, release) for contextual reasoning and memory.
+
+---
+
+## 8. Readiness & release
+
+A derived card on each thread (never editable), built from the facts on the thread:
+- PR review (e.g. "1/1 approved" or "3/4 merged")
+- Risk (highest on the thread)
+- Issues (open / resolved)
+- Checks status
+- A one-line verdict: "Ready" or "Blocked — 1 finding + 2 open issues"
+
+If all PRs are merged but an issue is open, the thread holds just before Released and the card says why. Lythra's responsibility ends at release-readiness visibility and notification — it does not run deployments or track environments.
+
+---
+
+## 9. Screens (MVP)
+
+| Screen | Purpose |
+| --- | --- |
+| Home | role-aware analytics strip + "my queue" (what's on me now) |
+| Thread list | all work, filterable |
+| Thread detail | timeline + role slice + the one action + readiness card |
+| PR analysis | the agent's per-PR output (full or reduced by role) |
+| Integrations | connect GitHub, Linear, Slack |
+| Workflow editor | the "when → do" rules + conflict-block on save |
+| Stages | the default 5 stages, editable (rename / reorder / add / remove) |
+| AI & usage | model tier + token cost per thread |
+| Members & roles | who's in; role drives actions + visibility |
+
+---
+
+## 10. AI model strategy & billing
+
+- Claude-powered, tiered by cost: cheap (summaries, classification), mid (QA generation, reasoning), premium (deep risk).
+- AI details stay hidden from normal workflows.
+- Admin surface (MVP): model config, token-usage visibility, per-thread cost tracking, usage analytics.
+
+---
+
+## 11. Tenancy
+
+Multi-workspace SaaS. All execution data isolated per workspace. The user + workspace layer (auth, onboarding) is assumed in place.
+
+---
+
+## 12. MVP scope
 
 **Included**
-
-- GitHub integration
-- Linear integration
-- Slack notifications
-- Unified execution timeline, live-updating
-- PR linking (one ticket = one execution flow)
-- AI PR summaries
-- AI QA checklist
-- Basic risk analysis
-- Per-workspace configurable status workflows
-- Release-readiness visibility
+- GitHub + Linear integrations, Slack notifications
+- Live thread timeline (event log)
+- PR linking — dev attaches the PR, Lythra suggests from newly-opened PRs (many-to-many: tickets ↔ threads ↔ PRs)
+- Per-PR AI analysis (summary, risk, impacted areas, suggested reviewers)
+- QA checklist + issues (open issues block release)
+- Derived stage + readiness
+- Per-workspace editable workflow (conflict-blocked)
+- Per-role views and actions
 - AI configuration & billing admin
 
-**Excluded from MVP**
+**Excluded / deferred**
+- Deployments, deployment execution, environment tracking (out of scope entirely)
+- Jira and GitLab integrations (post-MVP)
+- Full CI/CD engine, full task-management, incident management
+- Deep analytics / charts (only counts in MVP)
+- Autonomous deployments, auto-merge, multi-service dependency graph
+- Top-tier-org workflows
 
-- Deployment workflows, deployment execution, and environment tracking (out of product scope entirely)
-- Jira integration and GitLab integration (deferred post-MVP)
-- Full CI/CD engine
-- Full task-management system
-- Incident management
-- Deep analytics
-- Autonomous deployments
-- Multi-service dependency graph
-- Full QA management suite
+---
 
-## Target Market
+## 13. PR linking & deferred items
 
-**Initial:** product startups, mid-sized engineering organizations, fast-moving release teams, and teams with heavy QA coordination.
+- **PR → Thread linking — decided for phase 1:** the developer attaches the PR to its thread manually. Lythra assists by surfacing newly-opened PRs as suggestions to attach (a confirm, not a guess). Attaching creates the `ThreadLink` and lands the PR's events on the thread. Automatic inference (branch name, PR title, Linear's native link) is a later-phase enhancement — not phase 1.
+- Heavy analytics dashboard (trends/charts) — parked; MVP shows counts only.
 
-**Avoid initially:** large enterprises, banks, compliance-heavy organizations, and teams requiring extremely customized workflows.
+---
 
-## Success Metrics
+## 14. Success metrics
 
-Reduced PR review time, reduced QA coordination overhead, reduced release delays, reduced manual updates, increased merge confidence, increased cross-team visibility, and increased release clarity.
+Reduced PR-review time · reduced QA coordination · reduced release delays · reduced manual updates · increased merge confidence · increased cross-team visibility · increased release clarity.
